@@ -237,7 +237,7 @@ function sync(){
 function like(i){if(likes[i])delete likes[i];else likes[i]=1;sync()}
 function shop(c,scroll=true){
  $('#tabs').innerHTML=[0,3,2,1].map(j=>`<button class="${j===c?'on':''}" onclick="shop(${j})">${categories[j]}</button>`).join('')
- $('#grid').innerHTML=products.map(([name,price,k],i)=>c&&c!==k?'':`<div class="card"><button class="item" onclick="detail(${i})"><span class="frame">${picture(i)}</span>${products[i][4]?'[품절] ':''}${name}<br><b>${money(price)}</b></button><button class="like" data-id="${i}" aria-label="${name} 찜" onclick="like(${i})">${icon('heart')}</button></div>`).join('')
+ $('#grid').innerHTML=products.map(([name,price,k],i)=>c&&c!==k?'':`<div class="card"><button class="item" onclick="detail(${i})"><span class="frame">${picture(i)}</span>${name}<br><b>${money(price)}</b></button><button class="like" data-id="${i}" aria-label="${name} 찜" onclick="like(${i})">${icon('heart')}</button></div>`).join('')
  document.querySelectorAll('.card').forEach((el,i)=>{el.dataset.delay=i%4*55;observer.observe(el)})
  sync();if(scroll)$('#shop').scrollIntoView()
 }
@@ -245,9 +245,9 @@ function show(html){panel.innerHTML=html;modal.showModal();modal.scrollTop=0;syn
 modal.onclick=e=>{if(e.target===modal&& !modal.matches(':hover'))modal.close()}
 function detail(i){
  const [name,price,k,desc]=products[i]
- show(`<div class="frame">${picture(i)}</div><small>${categories[k]}</small><h3>${name}</h3><p>${desc}</p><div class="row"><b>${money(price)}</b><button data-id="${i}" aria-label="찜" onclick="like(${i})">${icon('heart')}</button></div><button class="cta" ${products[i][4]?'disabled':''} onclick="change(${i},1)">${products[i][4]?'품절':'장바구니 담기'}</button>`)
+ show(`<div class="frame">${picture(i)}</div><small>${categories[k]}</small><h3>${name}</h3><p>${desc}</p><div class="row"><b>${money(price)}</b><button data-id="${i}" aria-label="찜" onclick="like(${i})">${icon('heart')}</button></div><button class="cta" onclick="change(${i},1)">장바구니 담기</button>`)
 }
-function change(i,d){if(products[i][4])return;cart[i]=(cart[i]||0)+d;if(!cart[i])delete cart[i];list(true)}
+function change(i,d){cart[i]=(cart[i]||0)+d;if(!cart[i])delete cart[i];list(true)}
 function row(i,extra=''){
  const [name,p]=products[i]
  return `<div class="row">${picture(i)}<button class="name" onclick="detail(${i})">${name}<br>${money(p)}</button>${extra}</div>`
@@ -267,25 +267,7 @@ function searchBox(){
  q.oninput=()=>$('#results').innerHTML=products.map(([n,p,k,d],i)=>(n+categories[k]+d).includes(q.value.trim())?row(i):'').join('')||'<p>검색 결과가 없어요.</p>'
  q.oninput()
 }
-async function loadCatalog(){
- if(location.protocol!=='file:'){
- try{
- const r=await fetch('./catalog.json',{cache:'no-store'})
- if(!r.ok)throw Error()
- const rows=await r.json()
- if(rows.length!==9)throw Error()
- const escape=v=>v.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
- const next=rows.map(([name,p,k,d,sold])=>{
- if(!Number.isSafeInteger(p)||p<0||![1,2,3].includes(k))throw Error()
- return [escape(name),p,k,escape(d),sold]
- })
- products.splice(0,9,...next)
- for(const i of Object.keys(cart))if(!products[i]||products[i][4])delete cart[i]
- }catch{console.warn('상품 정보를 불러오지 못했습니다.');document.querySelector('main').insertAdjacentHTML('afterbegin','<p>최신 상품 정보를 불러오지 못했습니다. 새로고침해 주세요.</p>')}
- }
- shop(0,false)
-}
-loadCatalog()
+shop(0,false)
 addEventListener('scroll',()=>{
  $('header').classList.toggle('scrolled',scrollY>40)
  if(motion&&scrollY<innerHeight)$('#scene').style.transform='translateY('+scrollY*.14+'px)'
