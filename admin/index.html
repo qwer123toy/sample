@@ -1,0 +1,56 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>마도잡화점 · 상품 관리</title>
+<style>body{--brand:#963527}
+*{box-sizing:border-box}body{background:#f5f4f0;color:#232522;margin:0;font:15px/1.6 Arial,sans-serif}main{max-width:980px;margin:auto;padding:36px 5% 120px}a{color:inherit}nav,footer,header{display:flex;align-items:center;justify-content:space-between;gap:12px}nav{font-size:13px;border-bottom:1px solid #ccc;padding-bottom:18px}h1{margin:28px 0 0;letter-spacing:-2px}p{color:#585952;margin:8px 0 20px}section{background:white;padding:22px;border-radius:16px;margin:16px 0}input,select,button,textarea{font:inherit;padding:10px;border:1px solid #d6d7d3;border-radius:8px;width:100%;background:white;color:inherit}button{cursor:pointer;background:var(--brand);width:auto;white-space:nowrap;color:white;border:none;padding:12px 19px}button:disabled{opacity:.5}form{display:flex;gap:10px}article{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:12px}label{font-size:13px;min-width:0}input,select,textarea{margin-top:4px;font-size:16px}label:last-child{grid-column:1/-1}textarea{resize:vertical}footer{position:fixed;bottom:0;left:0;width:100%;padding:14px 6%;background:#fff;box-shadow:0 -4px 25px #0001}strong{color:var(--brand)}@media(max-width:680px){article{grid-template-columns:1fr 1fr}form{display:grid}footer{font-size:12px}}
+</style><main>
+<nav><b>MADO ZAKKA　/　sample</b><a href="../">매장 보기 ↗</a></nav>
+<h1>상품 관리</h1><p>상품 정보와 판매 상태를 편집합니다. 저장하면 공개 매장에 반영됩니다.</p>
+<section id="login"><b>GitHub 관리자 연결</b><p>해당 저장소에만 Contents 읽기·쓰기 권한을 부여한 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">세분화된 토큰 발급 ↗</a> 후 입력하세요. 토큰은 이 탭의 메모리에서만 사용합니다.</p>
+<form><input type="password" autocomplete="off" aria-label="GitHub 토큰" placeholder="github_pat_…" required><button>연결하기</button></form></section>
+<div role="status"></div><div id="editor" hidden><header><b>상품 9개</b><button onclick="location.reload()">연결 종료</button></header><div id="rows"></div><footer><strong></strong><button id="save">저장 및 배포</button></footer></div>
+</main><script>
+const $=s=>document.querySelector(s),base='https://api.github.com/repos/qwer123toy/sample',url=base+'/contents/catalog.json'
+let token,sha,dirty=false
+async function api(path,body){
+ const r=await fetch(path,{method:body?'PUT':'GET',cache:'no-store',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body&&JSON.stringify(body)})
+ if(!r.ok)throw Error([409,422].includes(r.status)?'다른 변경이 있습니다. 수정 내용을 복사한 뒤 다시 연결하세요.':'연결 또는 저장 실패 ('+r.status+'). 토큰과 저장소 권한을 확인하세요.')
+ return r.json()
+}
+$('form').onsubmit=async e=>{
+ e.preventDefault()
+ token=$('input').value.trim();$('input').value=''
+ const status=$('[role=status]');status.textContent='확인 중…'
+ $('form button').disabled=true
+ try{
+ const repo=await api(base)
+ if(!repo.permissions?.push)throw Error('저장소 쓰기 권한이 필요합니다.')
+ const file=await api(url)
+ sha=file.sha
+ const items=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(file.content),c=>c.charCodeAt(0))))
+ for(const [i,item] of items.entries()){
+ const el=document.createElement('section')
+ el.innerHTML='<b>0'+(i+1)+'</b><article><label>상품명<input required maxlength="55"></label><label>가격 (원)<input required type="number" min="0" max="99999999"></label><label>분류<select><option value="1">주방·그릇</option><option value="2">문구</option><option value="3">소품</option></select></label><label>상태<select><option value="0">판매 중</option><option value="1">품절</option></select></label><label>상품 설명<textarea required maxlength="400"></textarea></label></article>'
+ el.querySelectorAll('input,select,textarea').forEach((field,n)=>field.value=item[[0,1,2,4,3][n]])
+ $('#rows').append(el)
+ }
+ status.textContent='';$('#login').hidden=true;$('#editor').hidden=false;$('strong').textContent='연결 완료'
+ }catch(err){token=null;status.textContent=err.message}finally{$('form button').disabled=false}
+}
+$('#rows').oninput=()=>{dirty=true;$('strong').textContent='저장하지 않은 변경 사항'}
+window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=true}}
+$('#save').onclick=async()=>{
+ const items=[]
+ for(const row of document.querySelectorAll('article')){
+ const fields=[...row.querySelectorAll('input,select,textarea')]
+ for(const f of fields)if(!f.reportValidity()||!f.value.trim()){f.focus();return}
+ const [name,price,k,s,d]=fields.map(f=>f.value.trim())
+ items.push([name,+price,+k,d,+s])
+ }
+ if(!dirty)return
+ $('#save').disabled=true;$('#rows').inert=true;$('strong').textContent='저장 중…'
+ try{
+ const content=btoa(Array.from(new TextEncoder().encode(JSON.stringify(items,null,2)),b=>String.fromCharCode(b)).join(''))
+ const result=await api(url,{message:'매장 상품 정보 수정',content,sha})
+ sha=result.content.sha;dirty=false;$('strong').textContent='저장 완료 · Pages 배포 후 매장을 새로고침하세요.'
+ }catch(err){$('strong').textContent=err.message}finally{$('#save').disabled=false;$('#rows').inert=false}
+}
+</script></html>
