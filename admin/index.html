@@ -1,25 +1,33 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>상품 관리 · 마도잡화점</title><link rel="stylesheet" href="ui.css">
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>상품 관리 · 마도잡화점</title><link rel="stylesheet" href="ui.css?v=4">
 <body class="warm">
 <header><div><b class="logo"><i>✿</i> MADO ZAKKA</b><span class="tag">관리자</span><a href="../">매장 보기 ↗</a></div></header>
 <main>
 <section class="hero"><small>Vintage Market</small><h1>상품 관리</h1><p>체험 모드 · 실제 매장에는 반영되지 않으며 새로고침하면 초기화됩니다.</p></section>
-<div class="metrics"></div>
-<div class="line"><h2>상품 목록 <span id="count"></span></h2><button id="undo">↶ 실행 취소</button><button id="reset">초기화</button><button class="primary" id="preview">미리보기 ↗</button></div>
+<nav id="tabs"><button aria-pressed="true">상품 관리</button><button>주문 관리</button><button>매출 통계</button></nav>
+<div id="products"><div class="metrics"></div>
+<div class="line"><h2>상품 목록 <span id="count"></span></h2><button id="undo">↶ 실행 취소</button><button id="reset">초기화</button><button id="preview">미리보기</button><button class="primary" id="add" onclick="editItem(items.length)">＋ 상품 추가</button></div>
 <section class="panel">
 <div class="filters"><input id="search" type="search" aria-label="상품 검색" placeholder="상품명 또는 설명 검색"><select id="category" aria-label="카테고리"><option value="0">전체 카테고리</option><option value="3">소품</option><option value="2">문구</option><option value="1">주방·그릇</option></select><select id="order" aria-label="정렬"><option>기본 순서</option><option>가격 낮은순</option><option>가격 높은순</option><option>이름순</option><option>변경 상품 우선</option></select></div>
-<div id="bulk" hidden><b></b><button onclick="batch(0)">판매 재개</button><button onclick="batch(1)">품절 처리</button><button onclick="clearSelection()">해제</button></div>
+<div id="bulk" hidden><b></b><button onclick="batch(0)">판매 재개</button><button onclick="batch(1)">품절 처리</button><button onclick="askDelete([...chosen])">삭제</button><button onclick="clearSelection()">해제</button></div>
 <div class="row head"><input type="checkbox" id="all" aria-label="검색 결과 전체 선택"><span>상품명</span><span>카테고리</span><span>판매가</span><span>판매 상태</span><span>관리</span></div>
 <div id="list"></div></section>
+</div>
+<section id="orders" hidden>
+<div class="line"><h2>주문 내역 <span id="total"></span></h2><button onclick="resetOrders()">주문 초기화</button></div>
+<div class="panel"><div class="filters"><input id="query" type="search" aria-label="주문 검색" placeholder="주문번호 · 상품명 · 구매자"><select id="stage" aria-label="주문 상태 필터"></select></div><div id="records"></div></div></section>
+<section id="sales" hidden><div class="line"><h2>매출 리포트</h2><select id="period" aria-label="통계 기간"><option value="7">최근 7일</option><option value="30">최근 30일</option></select></div><div id="stats"></div></section>
 </main>
-<dialog id="edit"><form><div class="line"><h2>상품 편집</h2><button type="button" onclick="this.closest('dialog').close()">닫기 ×</button></div><div id="photo"></div>
+<dialog id="remove"><h2>상품 삭제</h2><p></p><button onclick="this.closest('dialog').close()">취소</button> <button id="delete" class="primary">삭제하기</button></dialog>
+<dialog id="ticket"><div class="line"><h2>주문 상세</h2><button onclick="this.closest('dialog').close()">닫기 ×</button></div><div id="info"></div></dialog>
+<dialog id="edit"><form><div class="line"><h2>상품 편집</h2><button type="button" onclick="this.closest('dialog').close()">닫기 ×</button></div><div class="upload"><div id="photo"></div><div><button type="button" onclick="document.querySelector('#file').click()">이미지 등록</button> <button type="button" id="restore">원본 복원</button><input type="file" hidden id="file" accept="image/png,image/jpeg,image/webp"><p id="hint">JPG · PNG · WebP / 최대 10MB</p></div></div>
 <label>상품명<input name="title" maxlength="55" required></label>
 <label>판매가 (원)<input name="price" type="number" min="0" max="99999999" required></label>
 <label>카테고리<select name="kind"><option value="1">주방·그릇</option><option value="2">문구</option><option value="3">소품</option></select></label>
 <label>판매 상태<select name="state"><option value="0">판매 중</option><option value="1">품절</option></select></label>
 <label>상품 설명<textarea name="desc" rows="3" maxlength="400" required></textarea></label>
-<button class="primary">체험 화면에 적용</button></form></dialog>
+<button class="primary">체험 화면에 적용</button><button id="delOne" type="button" onclick="askDelete([current])">상품 삭제</button></form></dialog>
 <dialog id="view"><div class="line"><h2>매장 미리보기</h2><button onclick="this.closest('dialog').close()">닫기 ×</button></div><div id="cards"></div></dialog>
-<dialog id="confirm"><h2>변경 내용을 초기화할까요?</h2><p>상품 정보와 검색 조건이 처음 상태로 돌아갑니다.</p><button onclick="this.closest('dialog').close()">취소</button> <button class="primary" id="yes">초기화</button></dialog>
+<dialog id="confirm"><h2>상품 정보를 초기화할까요?</h2><p>상품 정보와 검색 조건이 처음 상태로 돌아갑니다.</p><button onclick="this.closest('dialog').close()">취소</button> <button class="primary" id="yes">초기화</button></dialog>
 <div id="note" role="status"></div>
 <script type="application/json" id="data">[
   [
@@ -85,4 +93,4 @@
     "책장 한 칸에 쏙 들어가는 나무 곰돌이예요.",
     0
   ]
-]</script><script src="ui.js"></script></body></html>
+]</script><script src="ui.js?v=4"></script></body></html>
